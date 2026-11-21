@@ -845,17 +845,30 @@ def persist_batch_results(state: PDWorkflowState, db: Session) -> List[Dict[str,
     session_id = state["session_id"]
     current_batch = state.get("current_batch", [])
 
-    # 1. Transcript segments
+    # 1. Transcript segments (avoid duplicate insertion if already recorded by tasks.py)
+    from sqlalchemy import func
     for s in current_batch:
-        seg = TranscriptSegment(
-            session_id=session_id,
-            start_time=float(s.get("start_time", 0.0)),
-            end_time=float(s.get("end_time", 0.0)),
-            speaker=str(s.get("speaker", "OFFICER")).upper(),
-            text=str(s.get("text", "")).strip(),
-            confidence=float(s.get("confidence", 1.0))
-        )
-        db.add(seg)
+        s_text = str(s.get("text", "")).strip()
+        s_start = float(s.get("start_time", s.get("start", 0.0)))
+        s_end = float(s.get("end_time", s.get("end", 0.0)))
+        existing_seg = db.query(TranscriptSegment).filter(
+            TranscriptSegment.pd_session_id == session_id,
+            TranscriptSegment.text == s_text,
+            TranscriptSegment.start_time == s_start
+        ).first()
+        if not existing_seg:
+            last_seq = db.query(func.max(TranscriptSegment.seq)).filter_by(pd_session_id=session_id).scalar()
+            base_seq = (last_seq + 1) if last_seq is not None else 0
+            seg = TranscriptSegment(
+                session_id=session_id,
+                seq=base_seq,
+                start_time=s_start,
+                end_time=s_end,
+                speaker=str(s.get("speaker", "OFFICER")).upper(),
+                text=s_text,
+                confidence=float(s.get("confidence", 1.0))
+            )
+            db.add(seg)
 
     # 2. Extracted fields
     for field_name, f_data in state.get("extracted_fields", {}).items():

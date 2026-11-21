@@ -135,7 +135,7 @@ SPEAKER_CONTEXT = 6
 SPEAKER_SYSTEM_PROMPT = (
     "You are an expert dialogue speaker classifier and phonetic transcript normalizer for loan-officer field interviews in India (supporting any regional language, Hindi, Hinglish, or English).\n\n"
     "There are two speakers:\n"
-    "- 'officer': The loan verification officer asking questions, guiding the interview, verifying documents/business.\n"
+    "- 'officer': The loan verification officer asking questions, verifying documents/business, guiding the interview.\n"
     "- 'borrower': The applicant answering questions, sharing details about themselves, business, family, or income.\n\n"
     "TASK:\n"
     "1. Classify the speaker ('officer' or 'borrower') for every segment_index.\n"
@@ -233,7 +233,7 @@ def transcribe_groq_whisper(
         audio_bytes=audio_bytes,
         filename="chunk.wav",
         model=model,
-        prompt=(prompt or settings.whisper_initial_prompt)[:880],
+        prompt=(prompt or settings.whisper_initial_prompt)[:800],
         response_format="verbose_json",
         language=language
     )

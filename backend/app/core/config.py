@@ -60,9 +60,6 @@ class Settings(BaseSettings):
         "Do NOT translate into English. Transcribe spoken Hindi in Devanagari script or Hinglish verbatim as spoken. "
         "Credit officer inquiries and borrower responses regarding business activity, daily and monthly sales, "
         "annual turnover, gross and net profit margin, operating expenses, existing loan obligations, and proposed EMI. "
-        "Examples: 'नमस्ते, मेरी दुकान का टर्नओवर 2.5 लाख है और मार्जिन 12% है।' 'Daily sale lagbhag 8,000 se 10,000 rupaye hoti hai.' "
-        "Key terms: ₹50,000, ₹1,00,000, 6 lakh, turnover, munafa, bikri, kharcha, EMI, byaaj, purana loan, "
-        "dukaan, dairy, doodh, litre, pashu, gaay, bhains, kirana, customer, vendor, payment, cash, UPI, bank, Jaipur, Rajasthan. "
         "Transcribe spoken numbers as digits with currency where applicable."
     )
     long_audio_sec: float = 300.0
@@ -90,7 +87,10 @@ class Settings(BaseSettings):
     photo_hash_threshold: int = 10  # Max Hamming distance for pHash duplicate match
     
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=[
+            str(Path(__file__).resolve().parent.parent.parent / ".env"),
+            ".env",
+        ],
         env_file_encoding="utf-8",
         extra="ignore"
     )

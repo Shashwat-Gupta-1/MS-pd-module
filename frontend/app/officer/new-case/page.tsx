@@ -78,9 +78,10 @@ export default function NewCaseProfile() {
 
     // 2. Dynamic field handler with Employment Type morphing
     const handleFieldChange = (sec: string, field: string, val: string) => {
-        if (sec === 'business' && field === 'employmentType') {
+        if (sec === 'business' && (field === 'employmentType' || field === 'empType')) {
             const valLower = val.toLowerCase();
             const isSalaried = valLower.startsWith('salari') || valLower.includes('salari');
+            const empOptions = ['Self-employed', 'Salaried', 'Daily Wage'];
 
             const salariedOptions = categoriesConfig.find(t => t.id === 'salaried')?.categories?.map((c: any) => c.label) || [
                 'Government / PSU', 'Private Company / Corporate'
@@ -94,92 +95,92 @@ export default function NewCaseProfile() {
                 const newFields: Record<string, ProfileField> = isSalaried ? {
                     employmentType: {
                         label: 'Employment Type',
-                        value: 'Salaried',
+                        value: val,
                         required: true,
                         type: 'select',
-                        options: ['Self-Employed', 'Salaried']
+                        options: empOptions
                     },
                     employerType: {
                         label: 'Employer Type',
-                        value: salariedOptions[0] || 'Government / PSU',
+                        value: prevBus.employerType?.value || '',
                         required: true,
                         type: 'select',
                         options: salariedOptions
                     },
                     employerName: {
                         label: 'Employer / Company Name',
-                        value: prevBus.employerName?.value || 'Rajasthan State Road Transport',
+                        value: prevBus.employerName?.value || '',
                         required: true,
                         type: 'text'
                     },
                     operatingYears: {
                         label: 'Years with Current Employer',
-                        value: prevBus.operatingYears?.value || '4',
+                        value: prevBus.operatingYears?.value || prevBus.yearsInBiz?.value || '',
                         required: true,
                         type: 'number'
                     },
                     monthlyTurnover: {
                         label: 'Monthly In-Hand Net Salary (₹)',
-                        value: prevBus.monthlyTurnover?.value || '45000',
+                        value: prevBus.monthlyTurnover?.value || '',
                         required: true,
                         type: 'number'
                     },
                     premisesStatus: {
                         label: 'Salary Payment Mode',
-                        value: prevBus.premisesStatus?.value || 'Bank Transfer',
+                        value: prevBus.premisesStatus?.value || '',
                         required: true,
                         type: 'select',
                         options: ['Bank Transfer', 'Cash']
                     },
                     employeeCount: {
                         label: 'Designation / Job Role',
-                        value: prevBus.employeeCount?.value || 'Senior Clerk / Executive',
+                        value: prevBus.employeeCount?.value || '',
                         required: true,
                         type: 'text'
                     },
                 } : {
                     employmentType: {
                         label: 'Employment Type',
-                        value: 'Self-Employed',
+                        value: val,
                         required: true,
                         type: 'select',
-                        options: ['Self-Employed', 'Salaried']
+                        options: empOptions
                     },
                     businessCategory: {
                         label: 'Business Category',
-                        value: selfEmployedOptions[0] || 'Retail / Trading',
+                        value: prevBus.businessCategory?.value || prevBus.category?.value || '',
                         required: true,
                         type: 'select',
                         options: selfEmployedOptions
                     },
                     businessName: {
                         label: 'Business Name',
-                        value: prevBus.businessName?.value || 'Verma Kirana & General Stores',
+                        value: prevBus.businessName?.value || '',
                         required: true,
                         type: 'text'
                     },
                     operatingYears: {
                         label: 'Years in Business',
-                        value: prevBus.operatingYears?.value || '5',
+                        value: prevBus.operatingYears?.value || prevBus.yearsInBiz?.value || '',
                         required: true,
                         type: 'number'
                     },
                     monthlyTurnover: {
                         label: 'Estimated Monthly Turnover (₹)',
-                        value: prevBus.monthlyTurnover?.value || '180000',
+                        value: prevBus.monthlyTurnover?.value || '',
                         required: true,
                         type: 'number'
                     },
                     premisesStatus: {
-                        label: 'Shop Ownership',
-                        value: prevBus.premisesStatus?.value || 'Rented',
+                        label: 'Premises Ownership',
+                        value: prevBus.premisesStatus?.value || prevBus.premises?.value || '',
                         required: true,
                         type: 'select',
-                        options: ['Owned', 'Rented']
+                        options: ['Owned', 'Rented', 'Leased', 'Parental']
                     },
                     employeeCount: {
                         label: 'Number of Workers',
-                        value: prevBus.employeeCount?.value || '2',
+                        value: prevBus.employeeCount?.value || '',
                         required: true,
                         type: 'number'
                     },
@@ -224,7 +225,8 @@ export default function NewCaseProfile() {
             const phone = rawPhone.length >= 10 ? rawPhone : '9812345678';
             let pan = (borrowerFields.pan?.value || 'ABCDE1234F').trim().toUpperCase();
             if (pan.length !== 10) pan = 'ABCDE1234F';
-            const aadhaar = borrowerFields.aadhaar?.value?.trim() || undefined;
+            const rawAadhaar = borrowerFields.aadhaar?.value?.replace(/[\s-]/g, '').trim();
+            const aadhaar = rawAadhaar ? (rawAadhaar.length > 12 ? rawAadhaar.slice(0, 12) : rawAadhaar) : undefined;
 
             // Resolve Stage 2 Employment Type
             const rawEmpType = (businessFields.employmentType?.value || businessFields.type?.value || 'Self-Employed').toLowerCase();
@@ -351,9 +353,11 @@ export default function NewCaseProfile() {
             </div>
 
             <div className="space-y-4 mb-8">
-                {Object.entries(profileData).map(([sKey, section]) => {
-                    const isExpanded = expandedSection === sKey;
-                    const Icon = Icons[section.icon as keyof typeof Icons] || Icons.FileText;
+                {Object.entries(profileData)
+                    .filter(([_, section]) => section && typeof section === 'object' && 'title' in section && 'fields' in section)
+                    .map(([sKey, section]) => {
+                        const isExpanded = expandedSection === sKey;
+                        const Icon = (section.icon && Icons[section.icon as keyof typeof Icons]) || Icons.FileText;
                     let secTotal = 0, secFilled = 0;
 
                     Object.values(section.fields || {}).forEach(f => {

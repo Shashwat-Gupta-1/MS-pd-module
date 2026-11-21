@@ -109,9 +109,6 @@ export default function ReconfirmPage({ params }: { params: { id: string } }) {
         };
     }, [sessionId, effectiveAppId, setSessionId]);
 
-    // Strictly filter for numeric questions that are either inferred, answered, or designated as numeric
-    const reconfirmQs = questions.filter(q => isNumericQuestion(q));
-
     const getQuestionDisplayValue = (q: Question) => {
         if (editedValues[q.id] !== undefined) return editedValues[q.id];
         if (q.inferredValue !== undefined && q.inferredValue !== null && String(q.inferredValue).trim() !== '') {
@@ -126,6 +123,13 @@ export default function ReconfirmPage({ params }: { params: { id: string } }) {
         }
         return '';
     };
+
+    // Filter strictly for numeric questions that were actually asked or have an extracted/stated value
+    const reconfirmQs = questions.filter(q => {
+        if (!isNumericQuestion(q)) return false;
+        const val = getQuestionDisplayValue(q);
+        return (val !== '' && val !== undefined) || q.status === 'asked';
+    });
 
     const isQuestionConfirmed = (q: Question) => {
         if (q.isReconfirmed) return true;

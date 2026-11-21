@@ -352,8 +352,8 @@ def complete_audio_transcription(
             "response_format": response_format,
         }
         if prompt:
-            # Groq Whisper enforces max 896 chars on prompt; clip safely to 880 chars
-            kwargs["prompt"] = str(prompt)[:880]
+            # Groq Whisper enforces max 896 chars on prompt; clip safely to 800 chars
+            kwargs["prompt"] = str(prompt)[:800]
         if language:
             kwargs["language"] = language
         return client.audio.transcriptions.create(**kwargs)

@@ -40,14 +40,17 @@ export default function QuestionnairePage({ params }: { params: { id: string } }
         refreshLiveState,
         recState,
         setRecState,
+        stopRecording,
         questionnaireCompleted,
         completedChunks,
+        liveState,
+        setLiveState,
         navigate 
     } = useCaseContext();
 
     const [loadingInit, setLoadingInit] = useState(true);
-    const [liveState, setLiveState] = useState<any>(null);
     const [activeTab, setActiveTab] = useState<'recorder' | 'agenda'>('recorder');
+    const [sessionNotice, setSessionNotice] = useState<string | null>(null);
 
     const [slicesRecorded, setSlicesRecorded] = useState<number>(0);
     const [questionFilter, setQuestionFilter] = useState<'all' | 'ai' | 'inferred' | 'policy'>('all');
@@ -72,7 +75,7 @@ export default function QuestionnairePage({ params }: { params: { id: string } }
                 setLoadingInit(false);
                 return;
             }
-            if (loadedAppIdRef.current === effectiveAppId) {
+            if (loadedAppIdRef.current === effectiveAppId && questions.length > 0) {
                 setLoadingInit(false);
                 return;
             }
@@ -136,7 +139,7 @@ export default function QuestionnairePage({ params }: { params: { id: string } }
         }
         init();
         return () => { mounted = false; };
-    }, [effectiveAppId, loadApplicationData]);
+    }, [effectiveAppId, loadApplicationData, questions.length]);
 
     // 3. Ensure a valid active session exists for this application and immediately hydrate liveState
     useEffect(() => {
@@ -269,30 +272,98 @@ export default function QuestionnairePage({ params }: { params: { id: string } }
                 ? enrichedPolicyQuestions
                 : allCombinedQuestions;
 
+    const hasRecorded = slicesRecorded > 0 || 
+                        completedChunks > 0 || 
+                        questionnaireCompleted ||
+                        recState === 'processing' ||
+                        Boolean(liveState?.transcript_history && liveState.transcript_history.length > 0) ||
+                        Boolean(liveState?.extracted_fields && Object.keys(liveState.extracted_fields).length > 0);
+
+    const hasAiFollowups = aiFollowupQuestions.length > 0 || 
+                           Boolean(liveState?.all_followup_questions_history && liveState.all_followup_questions_history.length > 0) ||
+                           Boolean(liveState?.resolved_followup_questions && liveState.resolved_followup_questions.length > 0);
+
+    const canProceedToAnalysis = hasRecorded && hasAiFollowups;
+
+    const handleStartNewSession = async () => {
+        if (!confirm("Are you sure you want to end this recording session and start a brand new session? This will finalize the current session and clear active follow-up questions.")) {
+            return;
+        }
+        try {
+            stopRecording();
+            if (sessionId) {
+                await pdSessionsApi.endSession(sessionId).catch(e => console.warn("End session err:", e));
+            }
+            if (typeof window !== 'undefined') {
+                localStorage.removeItem('msf_session_id');
+            }
+            const storedOff = getStoredOfficer();
+            const offId = officer?.id || storedOff?.id || storedOff?.officer_id || undefined;
+            const newSession = await pdSessionsApi.start(effectiveAppId, offId, true);
+            if (newSession?.id) {
+                setSessionId(newSession.id);
+                if (typeof window !== 'undefined') {
+                    localStorage.setItem('msf_session_id', newSession.id);
+                }
+            }
+            setLiveState(null);
+            setSlicesRecorded(0);
+            setSessionNotice(`✓ Fresh recording session started! Session ID: ${newSession?.id ? newSession.id.slice(0, 8) + '...' : 'Active'}. Audio timer and prior follow-ups have been reset.`);
+            setTimeout(() => setSessionNotice(null), 7000);
+        } catch (err: any) {
+            console.error("Failed to start new session:", err);
+            alert("Failed to start new session: " + (err.message || err));
+        }
+    };
+
     return (
         <div className="max-w-4xl mx-auto animate-fadeIn py-8 px-4">
             {/* Header info */}
-            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8 pb-4 border-b border-slate-200">
+            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6 pb-4 border-b border-slate-200">
                 <div>
                     <span className="text-xs font-semibold text-teal-600 uppercase tracking-wider">Ground PD Session</span>
                     <h2 className="text-2xl font-bold text-slate-900 mt-0.5">Physical Discussion &amp; Recording</h2>
                     <p className="text-sm text-slate-500">Case ID: <span className="font-mono font-bold text-slate-700">{effectiveAppId}</span></p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                     <button
                         onClick={() => setActiveTab('recorder')}
-                        className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${activeTab === 'recorder' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
+                        className={`px-3.5 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer ${activeTab === 'recorder' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
                     >
                         Active Interview
                     </button>
                     <button
                         onClick={() => setActiveTab('agenda')}
-                        className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${activeTab === 'agenda' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
+                        className={`px-3.5 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer ${activeTab === 'agenda' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
                     >
                         Full Agenda ({questions.length})
                     </button>
+                    <button
+                        onClick={handleStartNewSession}
+                        className="px-3 py-2 rounded-lg text-sm font-medium transition-colors bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 flex items-center gap-1.5 cursor-pointer shadow-sm"
+                        title="End this session in DB and start a fresh recording session for this applicant"
+                    >
+                        <Icons.RotateCcw className="w-4 h-4 text-rose-600" />
+                        <span>New Session</span>
+                    </button>
                 </div>
             </div>
+
+            {/* Success / Notification Banner */}
+            {sessionNotice && (
+                <div className="mb-6 p-4 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-900 flex items-center justify-between shadow-sm animate-fadeIn">
+                    <div className="flex items-center gap-2.5">
+                        <Icons.CheckCircle className="w-5 h-5 text-emerald-600 shrink-0" />
+                        <span className="text-sm font-semibold">{sessionNotice}</span>
+                    </div>
+                    <button 
+                        onClick={() => setSessionNotice(null)} 
+                        className="text-xs text-emerald-700 hover:text-emerald-900 font-bold px-2 py-1 rounded hover:bg-emerald-100 transition-colors"
+                    >
+                        ✕
+                    </button>
+                </div>
+            )}
 
             {loadingInit && questions.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-20">
@@ -356,8 +427,8 @@ export default function QuestionnairePage({ params }: { params: { id: string } }
                             </div>
                         )}
 
-                        {/* 1. DEDICATED TOP AI CO-PILOT FOLLOW-UP QUESTIONS SECTION - REVEALED ONCE QUESTIONNAIRE IS COMPLETED */}
-                        {questionnaireCompleted && (
+                        {/* 1. DEDICATED TOP AI CO-PILOT FOLLOW-UP QUESTIONS SECTION */}
+                        {(questionnaireCompleted || mappedAiQuestions.length > 0) && (
                             <div className="w-full bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-teal-500/10 border-2 border-amber-300 rounded-2xl p-5 shadow-sm space-y-4 animate-fadeIn">
                                 <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-amber-200">
                                     <div className="flex items-center gap-2">
@@ -567,13 +638,17 @@ export default function QuestionnairePage({ params }: { params: { id: string } }
                             </div>
                         </div>
 
-                        {recState === 'idle' && (
-                            <div className="text-center pt-2">
+                        {canProceedToAnalysis && (
+                            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-slate-200 mt-6 animate-fadeIn">
+                                <p className="text-xs text-slate-500 text-center sm:text-left">
+                                    Ready to evaluate interview findings against credit benchmarks?
+                                </p>
                                 <button 
                                     onClick={() => navigate(`/officer/cases/${effectiveAppId}/gap-questions`)} 
-                                    className="text-sm font-medium text-slate-500 hover:text-slate-700 underline underline-offset-4"
+                                    className="w-full sm:w-auto px-6 py-2.5 rounded-xl font-semibold text-sm bg-slate-900 hover:bg-slate-800 text-white shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer"
                                 >
-                                    Skip recording — proceed to manual review
+                                    <span>Proceed to AI Analysis &amp; Gaps</span>
+                                    <Icons.ArrowRight className="w-4 h-4" />
                                 </button>
                             </div>
                         )}

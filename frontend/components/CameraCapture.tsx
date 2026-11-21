@@ -99,6 +99,15 @@ export default function CameraCapture({ onCapture, categoryName }: CameraCapture
         }
     }, [facingMode]);
 
+    // Reset captured preview whenever categoryName changes
+    useEffect(() => {
+        if (capturedPreview && capturedPreview.startsWith('blob:')) {
+            URL.revokeObjectURL(capturedPreview);
+        }
+        setCapturedPreview(null);
+        setCapturedFile(null);
+    }, [categoryName]);
+
     // Initialize or switch camera
     useEffect(() => {
         if (!capturedPreview) {
@@ -179,7 +188,7 @@ export default function CameraCapture({ onCapture, categoryName }: CameraCapture
 
     // 5. Retake Photo
     const handleRetake = () => {
-        if (capturedPreview) {
+        if (capturedPreview && capturedPreview.startsWith('blob:')) {
             URL.revokeObjectURL(capturedPreview);
         }
         setCapturedPreview(null);
@@ -197,6 +206,8 @@ export default function CameraCapture({ onCapture, categoryName }: CameraCapture
         const timestamp = new Date().toISOString();
 
         onCapture(capturedFile, capturedPreview, gpsString, timestamp, lat, lng, acc);
+        setCapturedPreview(null);
+        setCapturedFile(null);
     };
 
     // Toggle Front/Back Camera
