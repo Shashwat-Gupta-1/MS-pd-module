@@ -143,17 +143,27 @@ export default function RecorderWidget({
                                 Interview the applicant using the predefined questions below. Audio is streaming in 15-second slices to LangGraph. Once finished with these baseline questions, click below to reveal AI follow-up questions right here.
                             </p>
 
-                            {/* THE REQUESTED BUTTON: Completed Predefined Questionnaire */}
+                            {/* THE REQUESTED BUTTON: Completed Predefined Questionnaire + Stop Recording */}
                             <div className="pt-1">
-                                <button
-                                    onClick={async () => {
-                                        await completePredefinedQuestionnaire();
-                                    }}
-                                    className="w-full sm:w-auto px-6 py-3.5 bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-700 hover:to-emerald-700 text-white font-bold text-sm rounded-xl shadow-lg transition-all transform hover:scale-[1.02] active:scale-95 flex items-center justify-center gap-2.5 mx-auto"
-                                >
-                                    <Icons.CheckCircle className="w-5 h-5 text-teal-200" />
-                                    <span>Completed Predefined Questionnaire</span>
-                                </button>
+                                <div className="flex flex-wrap items-center justify-center gap-3">
+                                    <button
+                                        onClick={async () => {
+                                            await completePredefinedQuestionnaire();
+                                        }}
+                                        className="w-full sm:w-auto px-6 py-3.5 bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-700 hover:to-emerald-700 text-white font-bold text-sm rounded-xl shadow-lg transition-all transform hover:scale-[1.02] active:scale-95 flex items-center justify-center gap-2.5"
+                                    >
+                                        <Icons.CheckCircle className="w-5 h-5 text-teal-200" />
+                                        <span>Completed Predefined Questionnaire</span>
+                                    </button>
+                                    <button
+                                        onClick={stopRecording}
+                                        className="w-full sm:w-auto px-5 py-3.5 bg-red-600 hover:bg-red-700 text-white font-bold text-sm rounded-xl shadow-lg transition-all transform hover:scale-[1.02] active:scale-95 flex items-center justify-center gap-2 cursor-pointer"
+                                        title="Immediately stop microphone hardware and end audio capture"
+                                    >
+                                        <Icons.MicOff className="w-5 h-5" />
+                                        <span>Stop Recording</span>
+                                    </button>
+                                </div>
                                 <p className="text-[11px] text-slate-500 mt-2">
                                     Reveals dynamic AI follow-up questions while recording continues streaming uninterrupted.
                                 </p>
@@ -190,25 +200,6 @@ export default function RecorderWidget({
                 </div>
             )}
 
-            {/* Direct Hardware Recording Controls */}
-            {recState !== 'idle' && (
-                <div className="flex flex-wrap items-center justify-center gap-3">
-                    <button
-                        onClick={stopRecording}
-                        className="flex items-center gap-2 px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl font-semibold shadow-sm transition-colors text-xs cursor-pointer"
-                        title="Immediately stop microphone hardware and end audio capture"
-                    >
-                        <Icons.MicOff className="w-4 h-4" /> Stop Recording / Turn Off Mic
-                    </button>
-                    <button
-                        onClick={handleStopClick}
-                        className="flex items-center gap-2 px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl font-semibold shadow-sm transition-colors text-xs cursor-pointer"
-                        title="Finalize discussion and review all AI follow-up gaps"
-                    >
-                        <Icons.Stop className="w-4 h-4" /> Finalize &amp; Review Gaps →
-                    </button>
-                </div>
-            )}
         </div>
     );
 }

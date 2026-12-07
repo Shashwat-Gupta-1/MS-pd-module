@@ -17,14 +17,26 @@ class ApplicantBase(BaseModel):
     @classmethod
     def clean_name(cls, v: Any) -> str:
         s = str(v or "").strip()
-        return s if len(s) >= 2 else "Applicant"
+        if not re.match(r"^[a-zA-Z\s.]{2,100}$", s):
+            raise ValueError("Name must be 2-100 alphabetic characters.")
+        return s
 
     @field_validator("phone", mode="before")
     @classmethod
     def clean_phone(cls, v: Any) -> str:
-        s = re.sub(r"[^\d+]", "", str(v or "").strip())
-        if not s or len(s) < 10:
-            return "9876543210"
+        s = re.sub(r"[\s-]", "", str(v or "").strip())
+        if not re.match(r"^[6-9]\d{9}$", s):
+            raise ValueError("Invalid mobile number. Expected 10 digits starting with 6-9.")
+        return s
+
+    @field_validator("aadhaar_number", mode="before")
+    @classmethod
+    def clean_aadhaar(cls, v: Any) -> Optional[str]:
+        if not v:
+            return None
+        s = re.sub(r"[\s-]", "", str(v).strip())
+        if not re.match(r"^\d{12}$", s):
+            raise ValueError("Invalid Aadhaar number. Expected exactly 12 digits.")
         return s
 
     @field_validator("pan", mode="before")
@@ -33,7 +45,9 @@ class ApplicantBase(BaseModel):
         if not v:
             return None
         s = str(v).strip().upper()
-        return s if s else None
+        if not re.match(r"^[A-Z]{5}[0-9]{4}[A-Z]$", s):
+            raise ValueError("Invalid PAN format. Expected 10 characters like ABCDE1234F.")
+        return s
 
     @field_validator("employment_type", mode="before")
     @classmethod

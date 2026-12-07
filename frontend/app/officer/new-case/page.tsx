@@ -5,7 +5,6 @@ import { Card, Badge } from '../../../components/ui/primitives';
 import { Icons } from '../../../components/ui/Icons';
 import { useCaseContext } from '../../../lib/CaseContext';
 import { applicantsApi, applicationsApi, questionnaireApi } from '../../../lib/api';
-import { samplePresets } from '../../../lib/mockData';
 import type { ProfileField } from '../../../lib/types';
 
 export default function NewCaseProfile() {
@@ -220,13 +219,44 @@ export default function NewCaseProfile() {
             const businessFields = profileData.business?.fields || {};
             const loanFields = profileData.loan?.fields || {};
 
-            const name = borrowerFields.fullName?.value?.trim() || borrowerFields.name?.value?.trim() || 'Ramesh Kumar Gupta';
-            const rawPhone = (borrowerFields.phone?.value || '9812345678').replace(/[^\d+]/g, '');
-            const phone = rawPhone.length >= 10 ? rawPhone : '9812345678';
-            let pan = (borrowerFields.pan?.value || 'ABCDE1234F').trim().toUpperCase();
-            if (pan.length !== 10) pan = 'ABCDE1234F';
-            const rawAadhaar = borrowerFields.aadhaar?.value?.replace(/[\s-]/g, '').trim();
-            const aadhaar = rawAadhaar ? (rawAadhaar.length > 12 ? rawAadhaar.slice(0, 12) : rawAadhaar) : undefined;
+            const name = (borrowerFields.fullName?.value || borrowerFields.name?.value || '').trim();
+            if(!/^[a-zA-Z\s.]{2,100}$/.test(name)){
+                setErrorMessage('Invalid name. Please enter 2–100 alphabetic characters.');
+                setSubmitting(false);
+                return;
+            }
+
+            const phone = (borrowerFields.phone?.value || '').replace(/[\s-]/g, '').trim();
+            if (!/^[6-9]\d{9}$/.test(phone)){
+                setErrorMessage('Invalid mobile number. Enter a valid 10-digit Indian mobile number.');
+                setSubmitting(false);
+                return;
+            }
+
+            const pan = (borrowerFields.pan?.value || '').trim().toUpperCase();
+            const panRegex = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
+            if(!panRegex.test(pan)){
+                setErrorMessage("Invalid PAN Format. Expected 10 characters (e.g. ABCDE1234F)");
+                setSubmitting(false);
+                
+                return;
+            }
+
+            const aadhaar = (borrowerFields.aadhaar?.value || '').replace(/[\s-]/g, '').trim();
+            if (aadhaar && !/^\d{12}$/.test(aadhaar)) {
+                setErrorMessage('Invalid Aadhaar number. Expected exactly 12 digits.');
+                setSubmitting(false); 
+                return;
+            }
+            const email = (borrowerFields.email?.value || '').trim();
+            const emailRegex = /^[^\s@]+@[^\s@]+\.[a-zA-Z]{2,6}$/;
+            if(email && !emailRegex.test(email)){
+                setErrorMessage('Invalid email format. Please enter a valid email (e.g., ram@gmail.com).');
+                setSubmitting(false);
+                return;
+            }
+                
+            
 
             // Resolve Stage 2 Employment Type
             const rawEmpType = (businessFields.employmentType?.value || businessFields.type?.value || 'Self-Employed').toLowerCase();
@@ -297,37 +327,35 @@ export default function NewCaseProfile() {
         }
     };
 
+    const getFieldError = (fKey: string, value: any): string | null => {
+        const val = String(value || '').trim();
+        if (!val) return null;
+
+        if ((fKey === 'fullName' || fKey === 'name') && !/^[a-zA-Z\s.]{2,100}$/.test(val)) {
+            return 'Name must be 2–100 letters only';
+        }
+
+        if (fKey === 'phone' && !/^[6-9]\d{9}$/.test(val.replace(/[\s-]/g, ''))) {
+            return 'Enter a valid 10-digit Indian mobile number';
+        }
+        if (fKey === 'aadhaar' && !/^\d{12}$/.test(val.replace(/[\s-]/g, ''))) {
+            return 'Aadhaar must be exactly 12 digits';
+        }
+
+        if (fKey === 'pan' && !/^[A-Z]{5}[0-9]{4}[A-Z]$/i.test(val)) {
+            return 'Invalid PAN format (e.g., ABCDE1234F)';
+        }
+        if (fKey === 'email' && !/^[^\s@]+@[^\s@]+\.[a-zA-Z]{2,6}$/.test(val)) {
+            return 'Invalid email format (e.g., ram@gmail.com)';
+        }
+        return null;
+    };
+
     return (
         <div className="max-w-3xl mx-auto animate-fadeIn pb-20">
             <div className="mb-8">
                 <h2 className="text-2xl font-bold text-slate-800 mb-2">Applicant Profile Intake</h2>
                 <p className="text-slate-600">Review CRM details and register case in backend database before starting PD discussion.</p>
-
-                {/* Quick Presets for Testing & Clean Intake */}
-                <div className="flex flex-wrap items-center gap-2 mt-4 p-3 bg-slate-100 rounded-xl border border-slate-200">
-                    <span className="text-xs font-bold text-slate-600 mr-1">Quick Sample Presets:</span>
-                    <button
-                        type="button"
-                        onClick={() => { setProfileData(samplePresets.salariedPrivate()); setErrorMessage(null); }}
-                        className="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-teal-600 text-white hover:bg-teal-700 shadow-sm transition-colors flex items-center gap-1.5"
-                    >
-                        <span>🏢</span> Salaried (Private Corp)
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => { setProfileData(samplePresets.salariedGovt()); setErrorMessage(null); }}
-                        className="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-sky-600 text-white hover:bg-sky-700 shadow-sm transition-colors flex items-center gap-1.5"
-                    >
-                        <span>🏛️</span> Salaried (Govt / PSU)
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => { setProfileData(samplePresets.selfEmployed()); setErrorMessage(null); }}
-                        className="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-amber-600 text-white hover:bg-amber-700 shadow-sm transition-colors flex items-center gap-1.5"
-                    >
-                        <span>🏪</span> Self-Employed (Retail)
-                    </button>
-                </div>
 
                 {errorMessage && (
                     <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 flex items-center gap-2">
@@ -389,6 +417,7 @@ export default function NewCaseProfile() {
                                 <div className="p-5 border-t border-slate-100 bg-slate-50 grid grid-cols-1 md:grid-cols-2 gap-4">
                                     {Object.entries(section.fields).map(([fKey, field]) => {
                                         if (!field || typeof field !== 'object') return null;
+                                        const fieldError = getFieldError(fKey, field.value);
                                         return (
                                         <div key={fKey} className="flex flex-col">
                                             <label className="text-xs font-semibold text-slate-600 mb-1 flex justify-between">
@@ -405,13 +434,18 @@ export default function NewCaseProfile() {
                                                     {field.options?.map(opt => <option key={opt} value={opt}>{opt}</option>)}
                                                 </select>
                                             ) : (
-                                                <input 
-                                                    type={field.type} 
-                                                    value={field.value} 
-                                                    onChange={(e) => handleFieldChange(sKey, fKey, e.target.value)} 
-                                                    className={`px-3 py-2 rounded-lg border text-sm focus:ring-2 focus:ring-teal-500 bg-white ${field.required && !field.value ? 'border-red-300' : 'border-slate-300'}`} 
-                                                    placeholder={`Enter ${field.label.toLowerCase()}`} 
-                                                />
+                                                <>
+                                                    <input 
+                                                        type={field.type} 
+                                                        value={field.value} 
+                                                        onChange={(e) => handleFieldChange(sKey, fKey, e.target.value)} 
+                                                        className={`px-3 py-2 rounded-lg border text-sm focus:ring-2 focus:ring-teal-500 bg-white ${
+                                                            fieldError || (field.required && !field.value) ? 'border-red-400 focus:ring-red-400' : 'border-slate-300'
+                                                        }`} 
+                                                        placeholder={`Enter ${field.label.toLowerCase()}`} 
+                                                    />
+                                                    {fieldError && <span className="text-xs text-red-600 mt-1">{fieldError}</span>}
+                                                </>
                                             )}
                                         </div>
                                     );
