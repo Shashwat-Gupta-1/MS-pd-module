@@ -108,3 +108,12 @@ desktop.ini
 .kilo/
 .agents/
 AGENTS.md
+
+# Capacitor & Android Local Machine Caches
+frontend/android/.gradle/
+frontend/android/build/
+frontend/android/app/build/
+frontend/android/local.properties
+frontend/android/.idea/
+frontend/android/*.iml
+frontend/android/app/*.iml
